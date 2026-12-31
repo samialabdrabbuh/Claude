@@ -1,5 +1,6 @@
 // Runs the real page in Chromium with a generated song as its microphone.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const single = process.argv[3];          // optional: test the single-file build, under strict rules
 const root = path.join(__dirname, '../docs'), out = process.argv[2] || '/tmp';
 const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 (async () => {
@@ -7,10 +8,10 @@ const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   const b = Buffer.alloc(44 + s.audio.length * 2); b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16);
   b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(48000, 24); b.writeUInt32LE(96000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(b.length - 44, 40);
   s.audio.forEach((v, i) => b.writeInt16LE(Math.max(-1, Math.min(1, v)) * 32767, 44 + i * 2)); fs.writeFileSync(wav, b);
-  const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.setHeader('Content-Type', type[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)); }).listen(0);
+  const srv = http.createServer((q, r) => { if (single) { r.setHeader('Content-Type', 'text/html'); r.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'"); return r.end(q.url === '/' ? fs.readFileSync(single) : ''); } const f = path.join(root, q.url === '/' ? 'index.html' : q.url); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.setHeader('Content-Type', type[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)); }).listen(0);
   const br = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + wav, '--autoplay-policy=no-user-gesture-required'] });
   const page = await (await br.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 2 })).newPage(), errs = [];
-  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => m.type() === 'error' && !(single && /Content Security Policy|worklet/i.test(m.text())) && errs.push(m.text()));
   const shot = n => page.screenshot({ path: path.join(out, n + '.png') });
   const counts = ms => page.evaluate(ms => new Promise(r => { const l = [], c = document.getElementById('count'); new MutationObserver(() => l.at(-1)?.[0] !== c.textContent && l.push([c.textContent, performance.now()])).observe(c, { childList: true }); setTimeout(() => r(l), ms); }), ms);
   const good = (l, bpm) => l.length > 10 && l.slice(1).every((x, i) => +x[0] === +l[i][0] % 8 + 1) && Math.abs(60000 * (l.length - 1) / (l.at(-1)[1] - l[0][1]) - bpm) < 5;

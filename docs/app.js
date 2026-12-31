@@ -23,6 +23,27 @@ function audioSession(type) { try { navigator.audioSession.type = type; } catch 
 async function keepAwake() { try { wake = await navigator.wakeLock.request('screen'); } catch { /* not supported */ } }
 function show(mode) { document.body.className = mode; shown = ''; if (mode !== 'idle') { keepAwake(); requestAnimationFrame(draw); } }
 
+// Delivers microphone samples with their clock time.
+async function reader(c, push) {
+  try {
+    await c.audioWorklet.addModule(window.WORKLET_URL || 'worklet.js');
+    const node = new AudioWorkletNode(c, 'tap');
+    node.port.onmessage = e => push(e.data.block, e.data.time);
+    return node;
+  } catch {
+    // Older method, for pages whose security rules refuse worklets. Its callbacks arrive
+    // unevenly, so count samples and trust the promptest callback of recent seconds.
+    const node = c.createScriptProcessor(1024, 1, 1); let n = 0, offset = Infinity;
+    node.onaudioprocess = e => {
+      const block = e.inputBuffer.getChannelData(0).slice(), late = c.currentTime - (n + block.length) / c.sampleRate;
+      if (late > offset + .3) offset = late;        // audio was interrupted
+      offset = Math.min(late, offset + 2e-6);
+      push(block, n / c.sampleRate + offset); n += block.length;
+    };
+    return node;
+  }
+}
+
 async function listen() {
   $('error').textContent = '';
   if (!navigator.mediaDevices?.getUserMedia) { $('error').textContent = 'This page needs a secure (https) address and Safari to use the microphone.'; return; }
@@ -33,20 +54,19 @@ async function listen() {
     c.resume();                                     // must happen inside the tap on iOS
     // Voice processing would strip out exactly the percussion we need.
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    await c.audioWorklet.addModule('worklet.js');
     if (mine !== session) return;
     await c.resume();
     tracker = new Tracker();
     const onsets = new Onsets(c.sampleRate, (v, t, rms) => tracker?.add(v, t, rms));
-    const node = new AudioWorkletNode(c, 'tap'), mute = c.createGain(); mute.gain.value = 0;
-    node.port.onmessage = e => onsets.push(e.data.block, e.data.time);
+    const node = await reader(c, (block, time) => onsets.push(block, time)), mute = c.createGain(); mute.gain.value = 0;
+    if (mine !== session) return;
     c.createMediaStreamSource(stream).connect(node).connect(mute).connect(c.destination);
     stream.getAudioTracks()[0].onended = () => { if (mine === session) { stop(); $('error').textContent = 'The microphone was taken by another app. Tap Listen to start again.'; } };
     show('listening');
   } catch (e) {
     stop();
     $('error').textContent = e.name === 'NotAllowedError'
-      ? 'The microphone is blocked. In Safari, tap the page menu beside the address, open Website Settings, set Microphone to Allow, then try again.'
+      ? window.WORKLET_URL ? 'If you just allowed the microphone, tap Listen again. It cannot work inside the Claude app, so open this page in Safari instead.' : 'The microphone is blocked. In Safari, tap the page menu beside the address, open Website Settings, set Microphone to Allow, then try again.'
       : e.name === 'NotFoundError' ? 'No microphone was found.' : 'The microphone could not start. Close other apps that use it and try again.';
   } finally { $('listen').disabled = $('practice').disabled = false; }
 }
@@ -141,4 +161,4 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ct
 // iOS suspends sound after a call or Siri; the next touch brings it back.
 document.addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running') ctx.resume(); });
 sync();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!window.WORKLET_URL && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
