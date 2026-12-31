@@ -13,10 +13,11 @@ Play the song from a speaker or another device. An iPhone usually pauses its own
 
 ## Using it
 
+- **LA, on 1** (also ballroom), **NY, on 2** or **Cuban** sets the footwork. In LA and NY one partner goes back as the other comes forward. In Cuban both go back on 1 and come together on 5.
 - **The feet** show which foot moves and where it lands: up is forward, the dashed line is the middle, down is back. The foot to step with is solid.
 - **Tap the screen** to bring up the controls. Tap the number to go back to the feet.
 - **A new song** is noticed by itself, usually within about six seconds.
-- **The big number** is the count. It turns yellow on your break step: 1 and 5 when dancing on 1, 2 and 6 when dancing on 2 (New York style).
+- **The big number** is the count. It turns yellow on your break step: 1 and 5 when dancing LA or Cuban, 2 and 6 when dancing on 2 (New York style).
 - **The dots** under the count are the clave.
 - **Swap 1 and 5**: use this if the count is right but starts on the wrong half. The clave can be played 2-3 or 3-2, and the rhythm alone doesn't say which half the phrase starts on. The app assumes 2-3, the more common one.
 - **Tap on the 1**: sets the 1 yourself, and the app then stays with your choice.

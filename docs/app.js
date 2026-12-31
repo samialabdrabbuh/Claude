@@ -7,17 +7,27 @@ const store = { get() { try { return JSON.parse(localStorage.salsa || '{}'); } c
 const cfg = { style: '1', role: 'lead', shift: 0, bpm: 160, clave: true, conga: true, bell: false, guiro: false, ...store.get() };
 
 // Leader's footwork per count: the words, the foot that moves, then where the left and
-// right feet are (1 = forward, 0 = middle, -1 = back). On 2 is the New York style.
+// right feet are (1 = forward, 0 = middle, -1 = back). 1 is LA and ballroom, 2 is New York
+// on 2, cuban is the open basic (guapea): both partners go back on 1 and meet on 5.
 const STEPS = {
   1: [['Left foot forward', 'L', 1, 0], ['Right foot in place', 'R', 1, 0], ['Left foot to the middle', 'L', 0, 0], ['Pause', '', 0, 0],
     ['Right foot back', 'R', 0, -1], ['Left foot in place', 'L', 0, -1], ['Right foot to the middle', 'R', 0, 0], ['Pause', '', 0, 0]],
   2: [['Left foot, small step back', 'L', -.4, .4], ['Right foot back', 'R', -.4, -1], ['Left foot in place', 'L', -.4, -1], ['Pause', '', -.4, -1],
     ['Right foot, small step forward', 'R', -.4, .4], ['Left foot forward', 'L', 1, .4], ['Right foot in place', 'R', 1, .4], ['Pause', '', 1, .4]],
+  cuban: [['Left foot back, move apart', 'L', -1, 0], ['Right foot in place', 'R', -1, 0], ['Left foot to the middle', 'L', 0, 0], ['Pause', '', 0, 0],
+    ['Right foot forward, come close', 'R', 0, 1], ['Left foot in place', 'L', 0, 1], ['Right foot to the middle', 'R', 0, 0], ['Pause', '', 0, 0]],
 };
-// The follower does the same steps half a count later.
-const stepAt = n => STEPS[cfg.style][(n + (cfg.role === 'follow' ? 4 : 0)) % 8];
+function stepAt(n) {
+  const steps = STEPS[cfg.style];
+  if (cfg.role === 'lead') return steps[n];
+  // Cuban: the follower mirrors the leader. Otherwise one goes back as the other comes
+  // forward, which is the leader's own steps half a count later.
+  if (cfg.style !== 'cuban') return steps[(n + 4) % 8];
+  const [words, foot, left, right] = steps[n];
+  return [words.replace(/Left|Right/, w => w === 'Left' ? 'Right' : 'Left'), { L: 'R', R: 'L' }[foot] || '', right, left];
+}
 const isPause = i => i === 3 || i === 7;
-const isBreak = i => i % 4 === +cfg.style - 1;
+const isBreak = i => i % 4 === (cfg.style === '2' ? 1 : 0);
 
 let ctx = null, stream = null, tracker = null, beat = null, wake = null, shown = '', session = 0, songs = 0, freshUntil = 0;
 

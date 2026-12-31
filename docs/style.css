@@ -28,7 +28,7 @@ body:not(.listening) .listening, body:not(.practising) .practising { display: no
 }
 #stage:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
 #status { grid-area: status; font-size: 15px; font-weight: 600; min-height: 1.4em; font-variant-numeric: tabular-nums; }
-#count { grid-area: count; align-self: center; font-size: min(34vh, 66vw); line-height: .86; font-variant-numeric: lining-nums; }
+#count { grid-area: count; align-self: center; font-size: min(27vh, 60vw); line-height: .86; font-variant-numeric: lining-nums; }
 #step { grid-area: step; font-size: 21px; font-weight: 600; min-height: 1.4em; }
 /* The dashed line is where the feet start: above it is forward, below it is back. */
 .floor { position: relative; --h: min(13vh, 92px); background: linear-gradient(90deg, var(--line) 60%, transparent 0) 0 50% / 10px 2px repeat-x; }
@@ -66,7 +66,7 @@ body:not(.idle):not(.panel) #claveName::after { content: ' Tap for controls.'; }
 
 footer { display: flex; flex-direction: column; gap: 10px; }
 .listening.live { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .listening #one { grid-column: 1 / -1; }
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row { display: grid; gap: 8px; }
 button { font: inherit; font-weight: 600; color: var(--cream); background: var(--deep); border: 0; border-radius: 12px; min-height: 46px; padding: 8px 12px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 button:active { opacity: .7; } button:disabled { opacity: .45; }
 button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }

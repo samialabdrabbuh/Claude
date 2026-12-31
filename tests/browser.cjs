@@ -28,6 +28,17 @@ const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   ok(await page.textContent('#step') === 'Right foot back', 'on 2 leader breaks back on 2');
   ok(await y('R') === -1, 'on 2: right foot back on 2');
   await page.click('#swap'); await page.waitForTimeout(100); ok((await page.textContent('#claveName')).includes('3-2'), 'swap');
+  // Each style and role: which foot is active and where both are, on counts 1 and 5.
+  const at = n => page.evaluate(n => new Promise(r => { const c = document.getElementById('count'), f = i => document.getElementById('foot' + i), look = () => {
+    if (c.textContent !== n) return requestAnimationFrame(look); const on = ['L', 'R'].filter(i => f(i).classList.contains('on')).join('');
+    r([on, ...['L', 'R'].map(i => +f(i).style.getPropertyValue('--y'))].join(' ')); }; look(); }), n);
+  for (const [style, role, one, five] of [['1', 'lead', 'L 1 0', 'R 0 -1'], ['1', 'follow', 'R 0 -1', 'L 1 0'], ['2', 'follow', 'R -0.4 0.4', 'L -0.4 0.4'],
+    ['cuban', 'lead', 'L -1 0', 'R 0 1'], ['cuban', 'follow', 'R 0 -1', 'L 1 0']]) {
+    await page.click(`[data-value="${style}"]`); await page.click(`[data-value="${role}"]`); await page.waitForTimeout(60);
+    const got = [await at('1'), await at('5')]; ok(got[0] === one && got[1] === five, `feet: ${style} ${role}`, got.join(' | '));
+    if (style === 'cuban' && role === 'follow') { await page.waitForTimeout(140); await shot('6-cuban-panel'); }
+  }
+  await page.click('[data-value="2"]'); await page.click('[data-value="lead"]');
   await page.click('#stop'); await page.click('#practice'); await page.waitForTimeout(500);
   l = await counts(6000); ok(good(l, 160), 'practice beat counts in order', l.map(x => x[0]).join('')); await page.waitForFunction(() => document.getElementById('count').textContent === '6'); await page.waitForTimeout(140); await shot('3-feet-on2'); await page.click('#stage'); await shot('3-practice');
   await page.setViewportSize({ width: 750, height: 340 }); await shot('4-landscape'); await page.click('#stage'); await shot('5-landscape-feet');
