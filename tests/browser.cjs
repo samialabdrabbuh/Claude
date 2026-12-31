@@ -35,11 +35,13 @@ const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   const at = n => page.evaluate(n => new Promise(r => { const c = document.getElementById('count'), f = i => document.getElementById('foot' + i), look = () => {
     if (c.textContent !== n) return requestAnimationFrame(look); const on = ['L', 'R'].filter(i => f(i).classList.contains('on')).join('');
     r([on, ...['L', 'R'].map(i => +f(i).style.getPropertyValue('--y'))].join(' ')); }; look(); }), n);
-  for (const [style, role, one, five] of [['1', 'lead', 'L 1 0', 'R 0 -1'], ['1', 'follow', 'R 0 -1', 'L 1 0'], ['2', 'follow', 'R -0.4 0.4', 'L -0.4 0.4'],
-    ['cuban', 'lead', 'L -1 0', 'R 0 1'], ['cuban', 'follow', 'R 0 -1', 'L 1 0']]) {
+  for (const [style, role, one, five, a = '1', b = '5'] of [['1', 'lead', 'L 1 0', 'R 0 -1'], ['1', 'follow', 'R 0 -1', 'L 1 0'], ['2', 'follow', 'R -0.4 0.4', 'L -0.4 0.4'],
+    ['cuban', 'lead', 'L -1 0', 'R 0 1'], ['cuban', 'follow', 'R 0 -1', 'L 1 0'], ['cuban2', 'lead', 'L -1 0', 'R 0 1', '2', '6'], ['cuban2', 'follow', 'R 0 -1', 'L 1 0', '2', '6']]) {
     await page.click(`[data-value="${style}"]`); await page.click(`[data-value="${role}"]`); await page.waitForTimeout(60);
-    const got = [await at('1'), await at('5')]; ok(got[0] === one && got[1] === five, `feet: ${style} ${role}`, got.join(' | '));
-    if (style === 'cuban' && role === 'follow') { await page.waitForTimeout(140); await shot('6-cuban-panel'); }
+    const got = [await at(a), await at(b)]; ok(got[0] === one && got[1] === five, `feet: ${style} ${role}`, got.join(' | '));
+    const rests = await page.$$eval('#cells li.pause', l => l.map(x => x.textContent).join(''));
+    ok(rests === (style === 'cuban2' ? '15' : '48'), 'pauses', rests);
+    if (style === 'cuban2') { await page.waitForTimeout(140); await shot('6-cuban-panel'); }
   }
   await page.click('[data-value="2"]'); await page.click('[data-value="lead"]');
   await page.click('#stop'); await page.click('#practice'); await page.waitForTimeout(500);

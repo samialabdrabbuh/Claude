@@ -72,6 +72,7 @@ button:active { opacity: .7; } button:disabled { opacity: .45; }
 button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
 .primary { background: var(--sun); color: var(--ink); min-height: 58px; font-size: 20px; }
 .seg { display: flex; background: var(--deep); border-radius: 12px; } .seg button { flex: 1; padding: 8px 4px; }
+.four button { font-size: 15px; line-height: 1.15; padding: 4px 1px; }
 [aria-pressed=true] { background: var(--cream); color: var(--ink); }
 .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; } .chips button { padding: 8px 2px; font-size: 16px; }
 .slide { display: block; } .slide output { font-weight: 700; } input[type=range] { width: 100%; height: 36px; margin: 0; accent-color: var(--sun); }

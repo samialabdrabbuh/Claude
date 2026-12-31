@@ -18,17 +18,19 @@ const STEPS = {
   cuban: [['Left foot back, move apart', 'L', -1, 0], ['Right foot in place', 'R', -1, 0], ['Left foot to the middle', 'L', 0, 0], ['Pause', '', 0, 0],
     ['Right foot forward, come close', 'R', 0, 1], ['Left foot in place', 'L', 0, 1], ['Right foot to the middle', 'R', 0, 0], ['Pause', '', 0, 0]],
 };
+// Cuban on 2 (contratiempo): the same basic one beat later, waiting on 1 and 5.
+STEPS.cuban2 = STEPS.cuban.map((_, n) => STEPS.cuban[(n + 7) % 8]);
 function stepAt(n) {
   const steps = STEPS[cfg.style];
   if (cfg.role === 'lead') return steps[n];
   // Cuban: the follower mirrors the leader. Otherwise one goes back as the other comes
   // forward, which is the leader's own steps half a count later.
-  if (cfg.style !== 'cuban') return steps[(n + 4) % 8];
+  if (!cfg.style.startsWith('cuban')) return steps[(n + 4) % 8];
   const [words, foot, left, right] = steps[n];
   return [words.replace(/Left|Right/, w => w === 'Left' ? 'Right' : 'Left'), { L: 'R', R: 'L' }[foot] || '', right, left];
 }
-const isPause = i => i === 3 || i === 7;
-const isBreak = i => i % 4 === (cfg.style === '2' ? 1 : 0);
+const isPause = i => !stepAt(i)[1];
+const isBreak = i => i % 4 === (cfg.style.endsWith('2') ? 1 : 0);
 
 let ctx = null, stream = null, tracker = null, beat = null, wake = null, shown = '', session = 0, songs = 0, freshUntil = 0;
 
