@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Salsa Count</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Listens to salsa music and shows the count: 1, 2, 3, 5, 6, 7.">
+<meta name="theme-color" content="#b3131b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Salsa Count">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="idle">
+<header>
+  <h1>Salsa Count</h1>
+  <p id="tempo"></p>
+  <button id="stop" class="live">Stop</button>
+</header>
+
+<main>
+  <section id="welcome">
+    <p class="lead">Play salsa near your phone and follow the count.</p>
+    <button id="listen" class="primary">Listen to music</button>
+    <button id="practice">Play a practice beat</button>
+    <p id="error" role="alert"></p>
+    <p class="note">Play the song from another device or a speaker. An iPhone usually pauses its own music while the microphone is on. Sound is analysed on the phone and never recorded or sent.</p>
+  </section>
+
+  <section id="stage">
+    <div id="count" aria-hidden="true">…</div>
+    <p id="step"></p>
+  </section>
+</main>
+
+<section id="strip" aria-hidden="true">
+  <ol id="cells"></ol>
+  <div id="clave"></div>
+  <p id="claveName"></p>
+</section>
+
+<footer>
+  <div class="live listening">
+    <button id="one" class="primary">Tap on the 1</button>
+    <button id="swap">Swap 1 and 5</button>
+    <button id="again">New song</button>
+  </div>
+  <div class="live practising">
+    <label class="slide">Speed <output id="bpmOut"></output>
+      <input type="range" id="bpm" min="100" max="240" step="2"></label>
+    <div class="chips" id="parts"></div>
+  </div>
+  <div class="row">
+    <div class="seg" role="group" aria-label="Dance style">
+      <button data-set="style" data-value="1">On 1</button><button data-set="style" data-value="2">On 2</button>
+    </div>
+    <div class="seg" role="group" aria-label="Role">
+      <button data-set="role" data-value="lead">Leader</button><button data-set="role" data-value="follow">Follower</button>
+    </div>
+  </div>
+  <details class="live">
+    <summary>Timing feels off?</summary>
+    <label class="slide">Show the beat <output id="shiftOut"></output>
+      <input type="range" id="shift" min="-200" max="200" step="10"></label>
+  </details>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
