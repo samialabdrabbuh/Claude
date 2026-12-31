@@ -17,7 +17,6 @@
 <body class="idle">
 <header>
   <h1>Salsa Count</h1>
-  <p id="tempo"></p>
   <button id="stop" class="live">Stop</button>
 </header>
 
@@ -30,10 +29,16 @@
     <p class="note">Play the song from another device or a speaker. An iPhone usually pauses its own music while the microphone is on. Sound is analysed on the phone and never recorded or sent.</p>
   </section>
 
-  <section id="stage">
+  <section id="stage" role="button" tabindex="0" aria-label="Show or hide the controls">
+    <p id="status"></p>
+    <div class="floor" id="floorL"><svg class="foot" id="footL" viewBox="0 0 100 230"><use href="#sole"/><text x="54" y="205">L</text></svg></div>
     <div id="count" aria-hidden="true">…</div>
+    <div class="floor" id="floorR"><svg class="foot" id="footR" viewBox="0 0 100 230"><use href="#sole" transform="matrix(-1 0 0 1 100 0)"/><text x="46" y="205">R</text></svg></div>
     <p id="step"></p>
   </section>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="sole">
+    <path d="M58 4C84 4 97 34 95 68c-2 30-14 46-17 72-1 9-6 13-16 13H42c-9 0-14-5-15-14C24 112 8 98 8 64 8 30 32 4 58 4Z"/>
+    <path d="M30 166h46c5 0 7 4 6 9l-3 29c-2 15-12 22-25 22s-23-8-25-22l-4-29c-1-5 1-9 5-9Z"/></g></defs></svg>
 </main>
 
 <section id="strip" aria-hidden="true">
@@ -46,7 +51,7 @@
   <div class="live listening">
     <button id="one" class="primary">Tap on the 1</button>
     <button id="swap">Swap 1 and 5</button>
-    <button id="again">New song</button>
+    <button id="again">Start over</button>
   </div>
   <div class="live practising">
     <label class="slide">Speed <output id="bpmOut"></output>

@@ -6,17 +6,20 @@ const store = { get() { try { return JSON.parse(localStorage.salsa || '{}'); } c
   set(v) { try { localStorage.salsa = JSON.stringify(v); } catch { /* private browsing */ } } };
 const cfg = { style: '1', role: 'lead', shift: 0, bpm: 160, clave: true, conga: true, bell: false, guiro: false, ...store.get() };
 
-// Footwork per count. On 2 is the New York style (stepping on 1 2 3, 5 6 7).
+// Leader's footwork per count: the words, the foot that moves, then where the left and
+// right feet are (1 = forward, 0 = middle, -1 = back). On 2 is the New York style.
 const STEPS = {
-  '1lead': ['Left foot forward', 'Right foot in place', 'Left foot together', 'Pause', 'Right foot back', 'Left foot in place', 'Right foot together', 'Pause'],
-  '1follow': ['Right foot back', 'Left foot in place', 'Right foot together', 'Pause', 'Left foot forward', 'Right foot in place', 'Left foot together', 'Pause'],
-  '2lead': ['Left foot, small step back', 'Right foot back', 'Left foot in place', 'Pause', 'Right foot, small step forward', 'Left foot forward', 'Right foot in place', 'Pause'],
-  '2follow': ['Right foot, small step forward', 'Left foot forward', 'Right foot in place', 'Pause', 'Left foot, small step back', 'Right foot back', 'Left foot in place', 'Pause'],
+  1: [['Left foot forward', 'L', 1, 0], ['Right foot in place', 'R', 1, 0], ['Left foot to the middle', 'L', 0, 0], ['Pause', '', 0, 0],
+    ['Right foot back', 'R', 0, -1], ['Left foot in place', 'L', 0, -1], ['Right foot to the middle', 'R', 0, 0], ['Pause', '', 0, 0]],
+  2: [['Left foot, small step back', 'L', -.4, .4], ['Right foot back', 'R', -.4, -1], ['Left foot in place', 'L', -.4, -1], ['Pause', '', -.4, -1],
+    ['Right foot, small step forward', 'R', -.4, .4], ['Left foot forward', 'L', 1, .4], ['Right foot in place', 'R', 1, .4], ['Pause', '', 1, .4]],
 };
+// The follower does the same steps half a count later.
+const stepAt = n => STEPS[cfg.style][(n + (cfg.role === 'follow' ? 4 : 0)) % 8];
 const isPause = i => i === 3 || i === 7;
 const isBreak = i => i % 4 === +cfg.style - 1;
 
-let ctx = null, stream = null, tracker = null, beat = null, wake = null, shown = '', session = 0;
+let ctx = null, stream = null, tracker = null, beat = null, wake = null, shown = '', session = 0, songs = 0, freshUntil = 0;
 
 /* ---------- starting and stopping ---------- */
 function audioSession(type) { try { navigator.audioSession.type = type; } catch { /* older iOS */ } }
@@ -56,7 +59,7 @@ async function listen() {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     if (mine !== session) return;
     await c.resume();
-    tracker = new Tracker();
+    tracker = new Tracker(); songs = 0; freshUntil = 0;
     const onsets = new Onsets(c.sampleRate, (v, t, rms) => tracker?.add(v, t, rms));
     const node = await reader(c, (block, time) => onsets.push(block, time)), mute = c.createGain(); mute.gain.value = 0;
     if (mine !== session) return;
@@ -116,21 +119,25 @@ function position() {
 function draw() {
   if (!ctx) return;
   const p = position(), slot = p === null ? -1 : Math.floor(p * 2) % 16;
-  const doubt = tracker?.locked && tracker.confidence < .2;
-  const clave = tracker ? tracker.clave : '2-3', key = [slot, doubt, clave, cfg.style, cfg.role].join();
-  if (key !== shown) { shown = key; paint(slot, clave, doubt); }
+  const doubt = tracker?.locked && (tracker.searching || tracker.confidence < .15);
+  if (tracker && tracker.songs !== songs) { if (songs) freshUntil = performance.now() + 4000; songs = tracker.songs; }
+  const fresh = performance.now() < freshUntil;
+  const clave = tracker ? tracker.clave : '2-3', key = [slot, doubt, clave, cfg.style, cfg.role, tracker && slot >= 0 && Math.round(tracker.bpm), cfg.bpm, fresh].join();
+  if (key !== shown) { shown = key; paint(slot, clave, doubt, fresh); }
   requestAnimationFrame(draw);
 }
-function paint(slot = -1, clave = '2-3', doubt = false) {
+function paint(slot = -1, clave = '2-3', doubt = false, fresh = false) {
   const n = slot < 0 ? -1 : slot >> 1, st = $('stage');
   st.className = n < 0 ? 'wait' : isPause(n) ? 'pause' : isBreak(n) ? 'break' : '';
   $('count').textContent = n < 0 ? '…' : n + 1;
-  $('step').textContent = n < 0 ? 'Listening for the beat' : STEPS[cfg.style + cfg.role][n];
+  const [words, foot, left, right] = n < 0 ? ['Listening for the beat', '', 0, 0] : stepAt(n);
+  $('step').textContent = words;
+  for (const [id, y] of [['L', left], ['R', right]]) { const f = $('foot' + id); f.style.setProperty('--y', y); f.classList.toggle('on', foot === id); }
   [...$('cells').children].forEach((c, i) => { c.className = (isPause(i) ? 'pause ' : isBreak(i) ? 'break ' : '') + (i === n ? 'on' : ''); });
   [...$('clave').children].forEach((c, i) => { c.className = (CLAVE[clave].includes(i) ? 'hit ' : '') + (i === slot ? 'on' : ''); });
-  $('claveName').textContent = `Clave ${clave}. Yellow marks your break step.`;
+  $('claveName').textContent = `Clave ${clave}. Yellow is your break.`;
   $('one').disabled = $('swap').disabled = n < 0;
-  $('tempo').textContent = beat ? `${cfg.bpm} BPM` : n < 0 ? '' : `${Math.round(tracker.bpm)} BPM${doubt ? ', unsure' : ''}`;
+  $('status').textContent = beat ? `${cfg.bpm} BPM` : n < 0 ? '' : doubt ? 'Checking the beat' : `${fresh ? 'New song, ' : ''}${Math.round(tracker.bpm)} BPM`;
 }
 
 /* ---------- controls ---------- */
@@ -146,17 +153,22 @@ function sync() {
   shown = ''; if (!ctx) paint(); store.set(cfg);
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button');
+  if (!b) {                                           // tap: controls in; tap the stage: controls away
+    if (ctx && (!document.body.classList.contains('panel') || e.target.closest('#stage'))) document.body.classList.toggle('panel');
+    return;
+  }
   if (b.dataset.set) { cfg[b.dataset.set] = b.dataset.value; sync(); }
   if (b.dataset.part) { cfg[b.dataset.part] = !cfg[b.dataset.part]; sync(); }
 });
+$('stage').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('stage').click(); } };
 $('bpm').oninput = e => { cfg.bpm = +e.target.value; sync(); };
 $('shift').oninput = e => { cfg.shift = +e.target.value; sync(); };
 $('listen').onclick = listen; $('practice').onclick = practise; $('stop').onclick = stop;
 // pointerdown, not click: a click arrives when the finger lifts, which is late.
 $('one').addEventListener('pointerdown', () => tracker?.setOne(ctx.currentTime - cfg.shift / 1000));
 $('swap').onclick = () => tracker?.swap();
-$('again').onclick = () => { tracker = new Tracker(); };
+$('again').onclick = () => { tracker = new Tracker(); songs = 0; };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) { ctx.resume(); keepAwake(); } });
 // iOS suspends sound after a call or Siri; the next touch brings it back.
 document.addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running') ctx.resume(); });

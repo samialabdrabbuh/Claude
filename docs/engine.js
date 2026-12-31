@@ -5,6 +5,8 @@
 // 2. Tracker folds the last seconds of those curves over every plausible 8-count
 //    length and start, and compares each fold with what salsa instruments play.
 // 3. It then follows the winner, and changes its mind only on sustained evidence.
+// 4. When the last few seconds stop fitting, or the sound drops out and returns, it
+//    searches again on fresh sound only, and decides if this is the same song or a new one.
 
 export const RATE = 100;            // onset frames per second
 export const MIN_BPM = 140, MAX_BPM = 250;
@@ -99,6 +101,7 @@ const ONSET_DELAY = .30;            // fraction of the FFT window, measured by t
 
 const KEEP = 14 * RATE;             // frames remembered
 const BINS = 128;                   // resolution of one folded 8-count
+const RECENT = 6 * RATE;            // frames used to notice a new song
 const DECAY = 7;                    // seconds; older hits count less
 const mod = (a, n) => ((a % n) + n) % n;
 
@@ -109,9 +112,12 @@ export class Tracker {
     this.tmp = new Float32Array(BINS); this.wt = new Float32Array(BINS);
     this.scores = new Float32Array(BINS);
     this.swapped = false;           // false: 2-3 clave, true: 3-2
+    this.songs = 0;                 // how many songs have been locked onto
     this.reset();
   }
   reset() {
+    this.from = 0;                         // frames before this one are ignored
+    this.searching = false; this.gap = false; this.loud = 0;
     this.n = 0; this.tLast = 0; this.sinceRun = 0; this.quiet = 0;
     this.locked = false; this.manual = false; this.confidence = 0;
     this.period = 0; this.origin = 0;      // seconds per 8-count; time of a "1" (2-3 view)
@@ -127,9 +133,29 @@ export class Tracker {
     const i = this.n % KEEP;
     for (let b = 0; b < NB; b++) this.env[b][i] = v[b];
     this.n++; this.tLast = t;
-    this.quiet = rms < 4e-4 ? this.quiet + 1 : 0;
-    if (this.quiet > 3 * RATE) { this.reset(); this.tLast = t; return; }
-    if (++this.sinceRun >= .4 * RATE && this.n >= 4 * RATE) { this.sinceRun = 0; this.analyse(); }
+    this.loud = Math.max(rms, this.loud * .9995);
+    const low = rms < Math.max(4e-4, .1 * this.loud);
+    this.quiet = low ? this.quiet + 1 : 0;
+    if (this.quiet > 3 * RATE) { const { loud } = this; this.reset(); this.loud = loud; this.tLast = t; return; }
+    if (this.quiet > 1.5 * RATE) this.gap = true;
+    else if (this.gap && !low) { this.gap = false; this.research(this.n - 1); }
+    if (++this.sinceRun >= .4 * RATE && this.n - this.from >= 4 * RATE) { this.sinceRun = 0; this.analyse(); }
+  }
+  // Look for the beat afresh, using only sound from this frame on. The old count keeps
+  // running meanwhile, because it may just be a break within the same song.
+  research(from) {
+    this.from = Math.max(this.from, from); this.guess = null; this.rival = 0; this.weak = 0;
+    this.searching = this.locked; this.searchStart = this.tLast;
+  }
+  lock(T, origin) {
+    if (this.searching) {
+      const e = this.period / 16, off = Math.abs(mod((origin - this.origin) / e + .5, 1) - .5);
+      this.searching = false;
+      if (Math.abs(T / this.period - 1) < .012 && off < .25) return;   // same song, keep the count
+    }
+    if (this.songs++) this.swapped = false;
+    this.manual = false; this.locked = true; this.period = T; this.origin = origin;
+    this.evidence.fill(0); this.rival = 0; this.weak = 0;
   }
 
   // Position in the count at time t: 0 = "1", 1 = "2", ... up to 8.
@@ -153,12 +179,12 @@ export class Tracker {
     return true;
   }
 
-  prepare() {
-    const n = Math.min(this.n, KEEP);
+  prepare(frames = KEEP) {
+    const n = Math.min(this.n - this.from, frames);
     this.len = n; this.stats = [];
     for (let b = 0; b < NB; b++) {
       let s = 0, s2 = 0; const e = this.env[b];
-      for (let k = 0; k < n; k++) { const v = e[k]; s += v; s2 += v * v; }
+      for (let k = this.n - n; k < this.n; k++) { const v = e[k % KEEP]; s += v; s2 += v * v; }
       const m = s / n; this.stats.push([m, 1 / (Math.sqrt(Math.max(0, s2 / n - m * m)) + .004)]);
     }
   }
@@ -209,24 +235,21 @@ export class Tracker {
     return best;
   }
 
+  best() {
+    const g = this.search(480 / MAX_BPM, 480 / MIN_BPM, 1.006);
+    return this.search(g.T * .994, g.T * 1.006, 1.0015, g.p, 6);
+  }
+
   analyse() {
     this.prepare();
-    const lo = 480 / MAX_BPM, hi = 480 / MIN_BPM;
-    let g = this.search(lo, hi, 1.006);
-    g = this.search(g.T * .994, g.T * 1.006, 1.0015, g.p, 6);
-    const origin = g.T * g.p / BINS;               // seconds before the newest frame
-
-    if (!this.locked) {
-      const q = this.guess;
+    if (!this.locked || this.searching) {
+      const g = this.best(), t = this.tLast - g.T * g.p / BINS, q = this.guess;
       // Lock once consecutive looks agree on tempo and on where the 1 is.
-      const agree = q && Math.abs(q.T / g.T - 1) < .02 &&
-        Math.abs(mod((this.tLast - origin - q.t) / g.T + .5, 1) - .5) < .045;
-      this.guess = { T: g.T, t: this.tLast - origin, hits: agree ? q.hits + 1 : 0 };
+      const agree = q && Math.abs(q.T / g.T - 1) < .02 && Math.abs(mod((t - q.t) / g.T + .5, 1) - .5) < .045;
+      this.guess = { T: g.T, t, hits: agree ? q.hits + 1 : 0 };
       this.confidence = 0;
-      if (this.guess.hits >= 3 && g.s > 3) {
-        this.locked = true; this.period = g.T; this.origin = this.tLast - origin;
-        this.evidence.fill(0); this.rival = 0; this.weak = 0;
-      }
+      if (this.guess.hits >= 3 && g.s > 3) this.lock(g.T, t);
+      else if (this.searching && this.tLast - this.searchStart > 12) { this.searching = false; this.locked = false; }
       return;
     }
 
@@ -238,14 +261,8 @@ export class Tracker {
     this.origin = this.tLast - this.period * (near + .4 * (l.p - near)) / BINS;
     this.confidence += .3 * (Math.max(0, Math.min(1, (l.s - 1) / 6)) - this.confidence);
 
-    // A different song or tempo: must stay clearly better for a few seconds.
-    const other = Math.abs(g.T / this.period - 1) > .02;
-    this.rival = other && g.s > l.s * 1.2 + .5 ? this.rival + 1 : Math.max(0, this.rival - 1);
     this.weak = l.s < 1.5 ? this.weak + 1 : 0;
-    if (this.rival >= 7 || this.weak > 15) {
-      this.locked = false; this.manual = false; this.guess = null; this.rival = 0;
-      return;
-    }
+    if (this.weak > 15) { this.locked = false; this.guess = null; return; }
 
     // Same pulse, but is the 1 in the right place? Gather evidence for all 16 options.
     const S = this.score(this.period), at = bin(); let k = 0;
@@ -257,5 +274,13 @@ export class Tracker {
       this.origin += k * this.period / 16;
       this.evidence.fill(0);
     }
+
+    // A new song: the last few seconds fit another tempo, or beats that fall between ours.
+    this.prepare(RECENT);
+    const here = bin(), mine = this.search(this.period * .996, this.period * 1.0041, 1.004, here, 2), g = this.best();
+    const offGrid = Math.abs(mod(g.p - here + 4, 8) - 4) > 2.4;
+    const other = Math.abs(g.T / this.period - 1) > .02 || offGrid;
+    this.rival = other && g.s > mine.s * 1.25 + .7 ? this.rival + 1 : Math.max(0, this.rival - 1);
+    if (this.rival >= 4) this.research(this.n - 4.5 * RATE);
   }
 }
