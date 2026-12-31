@@ -16,7 +16,10 @@ const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   const counts = ms => page.evaluate(ms => new Promise(r => { const l = [], c = document.getElementById('count'); new MutationObserver(() => l.at(-1)?.[0] !== c.textContent && l.push([c.textContent, performance.now()])).observe(c, { childList: true }); setTimeout(() => r(l.slice(1)), ms); }), ms);
   const good = (l, bpm) => l.length > 10 && l.slice(1).every((x, i) => +x[0] === +l[i][0] % 8 + 1) && Math.abs(60000 * (l.length - 1) / (l.at(-1)[1] - l[0][1]) - bpm) < 5;
   let bad = 0; const ok = (v, n, i = '') => { console.log(v ? 'ok  ' : 'FAIL', n, i); if (!v) bad = 1; };
-  await page.goto(`http://localhost:${srv.address().port}/`); await shot('1-start');
+  await page.goto(`http://localhost:${srv.address().port}/`); const cuban = () => page.$eval('[data-value="cuban"]', b => b.getAttribute('aria-pressed') === 'true');
+  ok(await cuban(), 'starts as Cuban'); await shot('1-start');
+  await page.click('[data-value="1"]'); await page.reload(); ok(await cuban(), 'Cuban again after another style was used');
+  await page.click('[data-value="1"]');
   await page.click('#listen'); await page.waitForSelector('#one:not([disabled])', { state: 'attached', timeout: 20000 });
   let l = await counts(7000); ok(good(l, 184), 'counts in order at the song speed', (60000 * (l.length - 1) / (l.at(-1)[1] - l[0][1])).toFixed(1) + ' BPM, app says ' + await page.textContent('#status') + ', gaps ' + l.slice(1).map((x, i) => Math.round(x[1] - l[i][1])).join(' ') + ' ' + l.map(x => x[0]).join(''));
   const y = id => page.$eval('#foot' + id, f => +f.style.getPropertyValue('--y'));

@@ -4,7 +4,8 @@ import { sounds, PARTS } from './sounds.js';
 const $ = id => document.getElementById(id);
 const store = { get() { try { return JSON.parse(localStorage.salsa || '{}'); } catch { return {}; } },
   set(v) { try { localStorage.salsa = JSON.stringify(v); } catch { /* private browsing */ } } };
-const cfg = { style: '1', role: 'lead', shift: 0, bpm: 160, clave: true, conga: true, bell: false, guiro: false, ...store.get() };
+// Every start is Cuban; the other settings are remembered.
+const cfg = { role: 'lead', shift: 0, bpm: 160, clave: true, conga: true, bell: false, guiro: false, ...store.get(), style: 'cuban' };
 
 // Leader's footwork per count: the words, the foot that moves, then where the left and
 // right feet are (1 = forward, 0 = middle, -1 = back). 1 is LA and ballroom, 2 is New York

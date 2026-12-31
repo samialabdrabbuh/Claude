@@ -13,7 +13,7 @@ Play the song from a speaker or another device. An iPhone usually pauses its own
 
 ## Using it
 
-- **LA, on 1** (also ballroom), **NY, on 2** or **Cuban** sets the footwork. In LA and NY one partner goes back as the other comes forward. In Cuban both go back on 1 and come together on 5.
+- **LA, on 1** (also ballroom), **NY, on 2** or **Cuban** sets the footwork. The app always starts on Cuban. In LA and NY one partner goes back as the other comes forward. In Cuban both go back on 1 and come together on 5.
 - **The feet** show which foot moves and where it lands: up is forward, the dashed line is the middle, down is back. The foot to step with is solid.
 - **Tap the screen** to bring up the controls. Tap the number to go back to the feet.
 - **A new song** is noticed by itself, usually within about six seconds.
