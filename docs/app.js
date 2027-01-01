@@ -113,6 +113,12 @@ function schedule() {
     beat.slot = (beat.slot + 1) % 16; beat.time += len;
   }
 }
+function speed(bpm) {
+  cfg.bpm = bpm; sync();
+  // At slow speeds the next sound can be over a second away, so bring it forward.
+  const last = beat?.marks.at(-1);
+  if (last) beat.time = Math.max(ctx.currentTime + .05, last.time + .02, Math.min(beat.time, last.time + 30 / bpm));
+}
 function stop() {
   session++;
   if (beat) clearInterval(beat.timer);
@@ -156,10 +162,14 @@ function paint(slot = -1, clave = '2-3', doubt = false, fresh = false) {
 /* ---------- controls ---------- */
 $('cells').innerHTML = Array.from({ length: 8 }, (_, i) => `<li>${i + 1}</li>`).join('');
 $('clave').innerHTML = '<i></i>'.repeat(16);
+// Practice speeds, building up to the slow end of real dance music (about 160 to 220).
+const STAGES = [[40, 'First steps'], [80, 'Learning'], [120, 'Smoother'], [160, 'Real songs']];
+$('stages').innerHTML = STAGES.map(([v, n]) => `<button data-bpm="${v}"><b>${v}</b>${n}</button>`).join('');
 $('parts').innerHTML = [['clave', 'Clave'], ['conga', 'Conga'], ['bell', 'Bell'], ['guiro', 'Güiro']].map(([k, n]) => `<button data-part="${k}">${n}</button>`).join('');
 function sync() {
   document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', cfg[b.dataset.set] === b.dataset.value));
   document.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-pressed', cfg[b.dataset.part]));
+  document.querySelectorAll('[data-bpm]').forEach(b => b.setAttribute('aria-pressed', cfg.bpm === +b.dataset.bpm));
   $('bpm').value = cfg.bpm; $('bpmOut').textContent = `${cfg.bpm} BPM`;
   $('shift').value = cfg.shift;
   $('shiftOut').textContent = cfg.shift ? `${Math.abs(cfg.shift)} ms ${cfg.shift < 0 ? 'earlier' : 'later'}` : 'as heard';
@@ -172,10 +182,11 @@ document.addEventListener('click', e => {
     return;
   }
   if (b.dataset.set) { cfg[b.dataset.set] = b.dataset.value; sync(); }
+  if (b.dataset.bpm) speed(+b.dataset.bpm);
   if (b.dataset.part) { cfg[b.dataset.part] = !cfg[b.dataset.part]; sync(); }
 });
 $('stage').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('stage').click(); } };
-$('bpm').oninput = e => { cfg.bpm = +e.target.value; sync(); };
+$('bpm').oninput = e => speed(+e.target.value);
 $('shift').oninput = e => { cfg.shift = +e.target.value; sync(); };
 $('listen').onclick = listen; $('practice').onclick = practise; $('stop').onclick = stop;
 // pointerdown, not click: a click arrives when the finger lifts, which is late.

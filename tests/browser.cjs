@@ -46,6 +46,11 @@ const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   await page.click('[data-value="2"]'); await page.click('[data-value="lead"]');
   await page.click('#stop'); await page.click('#practice'); await page.waitForTimeout(500);
   l = await counts(6000); ok(good(l, 160), 'practice beat counts in order', l.map(x => x[0]).join('')); await page.waitForFunction(() => document.getElementById('count').textContent === '6'); await page.waitForTimeout(140); await shot('3-feet-on2'); await page.click('#stage'); await shot('3-practice');
+  await page.click('[data-bpm="40"]'); await page.waitForTimeout(1600);
+  l = await counts(8500); const gaps = l.slice(1).map((x, i) => Math.round(x[1] - l[i][1]));
+  ok(gaps.length >= 3 && gaps.every(g => Math.abs(g - 1500) < 60), 'first steps: one count every 1.5 s', gaps.join(' ')); await shot('7-slow');
+  await page.fill('#bpm', '20'); await page.waitForTimeout(700); await page.click('[data-bpm="160"]');
+  ok((await counts(2500)).length >= 4, 'speeding up from 20 takes effect at once');
   await page.setViewportSize({ width: 750, height: 340 }); await shot('4-landscape'); await page.click('#stage'); await shot('5-landscape-feet');
   await page.setViewportSize({ width: 320, height: 568 }); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a small phone');
   ok(!errs.length, 'no page errors', errs.join('; '));

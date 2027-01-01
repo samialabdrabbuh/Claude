@@ -22,7 +22,7 @@ Play the song from a speaker or another device. An iPhone usually pauses its own
 - **Swap 1 and 5**: use this if the count is right but starts on the wrong half. The clave can be played 2-3 or 3-2, and the rhythm alone doesn't say which half the phrase starts on. The app assumes 2-3, the more common one.
 - **Tap on the 1**: sets the 1 yourself, and the app then stays with your choice.
 - **Start over**: starts listening afresh.
-- **Play a practice beat**: clave, conga, bell and güiro at any speed, no microphone needed.
+- **Play a practice beat**: clave, conga, bell and güiro at any speed from 20 to 240 BPM, no microphone needed. The buttons are suggested stages: 40 for first steps, 80, 120, then 160, where most real dance music begins.
 
 Sound is analysed on the phone. Nothing is recorded or sent.
 
